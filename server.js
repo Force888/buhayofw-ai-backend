@@ -28,6 +28,60 @@ const resend = new Resend(process.env.RESEND_API_KEY);
 const app = express();
 app.set("trust proxy", 1);
 app.use(cookieParser());
+const safetyReportReasons = new Map([
+  ["csae", "Child sexual abuse or exploitation"],
+  ["csam", "Child sexual abuse material"],
+  ["other", "Other safety concern or problem"]
+]);
+
+const safetyReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many reports. Please try again in 15 minutes." }
+});
+
+app.post("/child-safety-report", safetyReportLimiter, express.json({ limit: "24kb" }), async (req, res) => {
+  if (!req.is("application/json")) {
+    return res.status(415).json({ error: "Please submit the report using the Xfrend form." });
+  }
+
+  const { reason, description, email = "" } = req.body || {};
+  const details = typeof description === "string" ? description.trim() : "";
+  if (!safetyReportReasons.has(reason) || !details || details.length > 3000) {
+    return res.status(400).json({ error: "Choose a reason and enter a description of up to 3,000 characters." });
+  }
+
+  if (typeof email !== "string" || email.length > 254 ||
+      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return res.status(400).json({ error: "Enter a valid contact email or leave it blank." });
+  }
+
+  try {
+    const { data, error } = await resend.emails.send({
+      from: process.env.EMAIL_FROM,
+      to: "xfrend.app@gmail.com",
+      subject: "Xfrend safety report",
+      text: [
+        `Reason: ${safetyReportReasons.get(reason)}`,
+        `Contact email: ${email || "Not provided"}`,
+        "",
+        details
+      ].join("\n")
+    });
+
+    if (error || !data?.id) {
+      throw new Error("Resend did not accept the message");
+    }
+
+    return res.json({ ok: true });
+  } catch {
+    console.error("Xfrend safety report email failed");
+    return res.status(502).json({ error: "We couldn’t submit your report. Please try again." });
+  }
+});
+
 app.use(express.json());
 
 const upload = multer({
