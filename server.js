@@ -29,6 +29,7 @@ const app = express();
 app.set("trust proxy", 1);
 app.use(cookieParser());
 const safetyReportReasons = new Map([
+  ["offensive-ai", "Offensive AI-generated content"],
   ["csae", "Child sexual abuse or exploitation"],
   ["csam", "Child sexual abuse material"],
   ["other", "Other safety concern or problem"]
