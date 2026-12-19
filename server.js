@@ -2445,10 +2445,11 @@ app.get("/conversation/:id", (req, res) => {
 });
 
 app.get("/me", (req, res) => {
+  const unlocks = { wux: true, magdalena: true, alexander: true };
   try {
     const userId = getAuthUserId(req);
     if (!userId) {
-      return res.json({ logged_in: false, user: null });
+      return res.json({ logged_in: false, user: null, unlocks });
     }
 
     const user = findUserById(userId);
@@ -2465,18 +2466,14 @@ for (const s of sessions) {
 
     if (!user) {
       clearAuthCookies(res);
-      return res.json({ logged_in: false, user: null });
+      return res.json({ logged_in: false, user: null, unlocks });
     }
 
 return res.json({
   logged_in: true,
   user: sanitizeUser(user),
 
-  unlocks: {
-    wux: unlockMessageCount >= 6,
-    magdalena: unlockMessageCount >= 12,
-    alexander: unlockMessageCount >= 20
-  },
+  unlocks,
 
   progress: {
     message_count: unlockMessageCount
